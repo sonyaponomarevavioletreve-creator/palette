@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Палитра из фото</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: neutral warm-grey canvas so colours read true; photo card, palette strip, swatch list, saved palettes */
+:root {
+  --bg: #ECEAE8;
+  --ink: #1E1E1E;
+  --muted: #7A7573;
+  --ghost: #B5B0AF;
+  --white: #FFFFFF;
+  --panel: #F2F1F0;
+  --line: #E2DFDD;
+  --font: "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 400 15px/1.45 var(--font); }
+main { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; display: grid; gap: 12px; }
+h1, h2 { margin: 0; font-weight: 500; letter-spacing: -0.02em; text-wrap: balance; }
+h2 { font-size: 20px; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+.top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 4px 4px 8px; }
+.brand { font-size: 15px; color: rgba(30, 30, 30, .6); }
+.brand b { font-weight: 500; color: var(--ink); }
+.top .meta { text-align: right; font-size: 13px; line-height: 1.5; color: rgba(30, 30, 30, .7); }
+
+.card { background: var(--white); border-radius: 28px; padding: 10px; display: grid; gap: 10px; }
+.pad { padding: 10px 10px 6px; display: grid; gap: 12px; }
+.photo { position: relative; border-radius: 22px; overflow: hidden; background: var(--panel); cursor: crosshair; touch-action: manipulation; }
+.photo canvas { display: block; width: 100%; height: auto; }
+.photo .badge { position: absolute; left: 12px; top: 12px; background: rgba(255, 255, 255, .85); border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 500; }
+.photo .drop { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: rgba(30, 30, 30, .55); color: #fff; font-size: 18px; font-weight: 500; }
+.photo .loupe { position: absolute; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .25), 0 6px 16px rgba(0, 0, 0, .2); transform: translate(-50%, -120%); pointer-events: none; }
+
+.strip { display: flex; height: 120px; border-radius: 22px; overflow: hidden; }
+.strip button { border: 0; padding: 0; flex: 1 1 0; position: relative; min-width: 18px; }
+.strip button span { position: absolute; left: 8px; bottom: 8px; font-size: 11px; font-weight: 500; opacity: 0; transition: opacity .15s; }
+.strip button:hover span, .strip button:focus-visible span { opacity: 1; }
+
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1.5px solid rgba(30, 30, 30, .3); border-radius: 999px; padding: 6px 14px; background: transparent; font-size: 13px; }
+.chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.label { font-size: 12px; color: var(--muted); margin-right: 4px; }
+
+.pill { display: inline-flex; align-items: center; border: 0; background: none; padding: 0; }
+.pill span { background: var(--ink); color: #fff; border-radius: 999px; padding: 12px 20px; font-size: 14px; font-weight: 500; margin-right: -6px; white-space: nowrap; }
+.pill i { width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-style: normal; font-size: 18px; box-shadow: 0 0 0 3px var(--white); }
+.btn { border: 1.5px solid rgba(30, 30, 30, .3); background: transparent; border-radius: 999px; padding: 10px 16px; font-weight: 500; font-size: 14px; }
+.btn.dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+.list { background: var(--panel); border-radius: 22px; padding: 6px 14px; }
+.sw { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.sw:first-child { border-top: 0; }
+.sw .dot { width: 48px; height: 48px; border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06); }
+.sw .hex { font-size: 17px; font-weight: 500; letter-spacing: .02em; border: 0; background: none; padding: 0; text-align: left; }
+.sw small { display: block; color: var(--muted); font-size: 12px; }
+.sw .share { font-size: 13px; color: var(--muted); }
+.x { border: 0; background: none; color: var(--muted); font-size: 18px; width: 28px; height: 28px; padding: 0; }
+
+.dark-card { background: #1F1F1F; color: #fff; border-radius: 28px; padding: 22px 20px; display: grid; gap: 12px; }
+.dark-card h2 { font-size: 30px; line-height: 1; letter-spacing: -0.03em; }
+.dark-card .sub { color: rgba(255, 255, 255, .5); font-size: 16px; margin: 0; }
+.saved { display: grid; gap: 10px; }
+.saved-item { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.saved-item img { width: 56px; height: 56px; border-radius: 14px; object-fit: cover; display: block; background: #333; }
+.saved-item .mini { display: flex; height: 22px; border-radius: 8px; overflow: hidden; margin-top: 4px; }
+.saved-item .mini i { flex: 1; }
+.saved-item button.open { border: 0; background: none; color: #fff; padding: 0; text-align: left; font-weight: 500; }
+.saved-item .x { color: rgba(255, 255, 255, .5); }
+.name-in { border: 0; border-radius: 999px; padding: 11px 16px; background: rgba(255, 255, 255, .1); color: #fff; flex: 1; min-width: 0; }
+.name-in::placeholder { color: rgba(255, 255, 255, .45); }
+.btn.light { border-color: #fff; background: #fff; color: var(--ink); }
+.empty { color: rgba(255, 255, 255, .5); font-size: 14px; margin: 0; }
+
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; border-radius: 999px; padding: 10px 18px; font-size: 14px; z-index: 20; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); }
+.hint { font-size: 12px; color: var(--muted); text-align: center; margin: 4px 16px 0; }
+.codebox { width: 100%; min-height: 90px; border: 0; border-radius: 16px; background: var(--panel); padding: 12px; font: 12px/1.5 ui-monospace, Menlo, monospace; resize: vertical; }
+@media (max-width: 400px) { .strip { height: 96px; } .sw { grid-template-columns: 44px minmax(0, 1fr) auto auto; } .sw .dot { width: 44px; height: 44px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div class="brand"><b>Палитра</b>_</div>
+    <div class="meta">Цвета из фото<br>и референсов</div>
+  </header>
+
+  <section class="card" aria-label="Фото">
+    <div class="photo" id="photo">
+      <canvas id="cv" width="800" height="600" aria-label="Загруженное изображение. Нажмите, чтобы взять цвет пипеткой"></canvas>
+      <span class="badge" id="badge">Пример — загрузите своё фото</span>
+      <div class="loupe" id="loupe" hidden></div>
+      <div class="drop" id="dropHint" hidden>Отпустите, чтобы загрузить</div>
+    </div>
+    <div class="pad">
+      <div class="row" style="justify-content:space-between">
+        <label class="pill" for="file"><span>Загрузить фото</span><i aria-hidden="true">›</i></label>
+        <input type="file" id="file" accept="image/*" hidden>
+        <span class="label" style="max-width:190px;text-align:right">Или нажмите на фото — пипетка добавит цвет</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Палитра">
+    <div class="strip" id="strip"></div>
+    <div class="pad">
+      <div class="row"><span class="label">Цветов</span><div class="chips" id="countChips"></div></div>
+      <div class="row"><span class="label">Порядок</span><div class="chips" id="sortChips"></div></div>
+      <div class="row"><span class="label">Формат</span><div class="chips" id="fmtChips"></div></div>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="pad">
+      <div class="row">
+        <button class="btn dark" id="copyAll" type="button">Скопировать HEX</button>
+        <button class="btn" id="copyCss" type="button">Как CSS</button>
+        <button class="btn" id="savePng" type="button" hidden>Скачать PNG</button>
+      </div>
+      <textarea class="codebox" id="codebox" readonly hidden aria-label="Код палитры"></textarea>
+    </div>
+  </section>
+
+  <section class="dark-card" aria-label="Сохранённые палитры">
+    <h2>Мои палитры</h2>
+    <p class="sub" id="savedSub">Сохраняйте удачные палитры, чтобы вернуться к ним</p>
+    <div class="row">
+      <input class="name-in" id="pName" placeholder="Название, например «Puzzle — осень»" maxlength="60" aria-label="Название палитры">
+      <button class="btn light" id="savePal" type="button">Сохранить</button>
+    </div>
+    <div class="saved" id="saved"></div>
+  </section>
+
+  <p class="hint">Фото обрабатывается прямо на устройстве и никуда не отправляется. В «Моих палитрах» хранится только маленькая превью-картинка.</p>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const cv = $("#cv"), ctx = cv.getContext("2d", { willReadFrequently: true });
+let colors = [];        // {rgb:[r,g,b], share, picked?}
+let count = 6, sortBy = "share", fmt = "hex";
+let db = null, downloads = null, saved = [], thumbData = "";
+let sourceName = "пример";
+
+/* ---------- colour maths ---------- */
+const hex = ([r, g, b]) => "#" + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("").toUpperCase();
+function toHsl([r, g, b]) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0;
+  if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
+  return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
+}
+function lin(c) { c /= 255; return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); }
+function toLab([r, g, b]) {
+  const R = lin(r), G = lin(g), B = lin(b);
+  let x = (R * .4124 + G * .3576 + B * .1805) / .95047, y = R * .2126 + G * .7152 + B * .0722, z = (R * .0193 + G * .1192 + B * .9505) / 1.08883;
+  const f = (t) => t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  x = f(x); y = f(y); z = f(z);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+const lum = ([r, g, b]) => .2126 * lin(r) + .7152 * lin(g) + .0722 * lin(b);
+const textOn = (rgb) => lum(rgb) > .4 ? "#1E1E1E" : "#FFFFFF";
+function fmtColor(rgb) {
+  if (fmt === "rgb") return `rgb(${rgb.map(Math.round).join(", ")})`;
+  if (fmt === "hsl") { const [h, s, l] = toHsl(rgb); return `hsl(${h}, ${s}%, ${l}%)`; }
+  return hex(rgb);
+}
+
+/* k-means in Lab on a downsampled copy, k-means++ seeding, deterministic */
+function extract(k) {
+  const W = 120, H = Math.max(1, Math.round(120 * cv.height / cv.width));
+  const t = document.createElement("canvas"); t.width = W; t.height = H;
+  const tc = t.getContext("2d"); tc.drawImage(cv, 0, 0, W, H);
+  const d = tc.getImageData(0, 0, W, H).data;
+  const px = [], lab = [];
+  for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) continue; const c = [d[i], d[i + 1], d[i + 2]]; px.push(c); lab.push(toLab(c)); }
+  if (!px.length) return [];
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const dist = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  const cents = [lab[Math.floor(rnd() * lab.length)].slice()];
+  while (cents.length < k) {
+    const ds = lab.map((p) => Math.min(...cents.map((c) => dist(p, c))));
+    const sum = ds.reduce((a, b) => a + b, 0); if (!sum) break;
+    let r = rnd() * sum, i = 0; while ((r -= ds[i]) > 0 && i < ds.length - 1) i++;
+    cents.push(lab[i].slice());
+  }
+  const asg = new Array(lab.length).fill(0);
+  for (let it = 0; it < 12; it++) {
+    for (let i = 0; i < lab.length; i++) { let best = 0, bd = Infinity; for (let c = 0; c < cents.length; c++) { const v = dist(lab[i], cents[c]); if (v < bd) { bd = v; best = c; } } asg[i] = best; }
+    const acc = cents.map(() => [0, 0, 0, 0]);
+    lab.forEach((p, i) => { const a = acc[asg[i]]; a[0] += p[0]; a[1] += p[1]; a[2] += p[2]; a[3]++; });
+    acc.forEach((a, c) => { if (a[3]) cents[c] = [a[0] / a[3], a[1] / a[3], a[2] / a[3]]; });
+  }
+  // report each cluster as its mean RGB (exact, displayable)
+  const rgbAcc = cents.map(() => [0, 0, 0, 0]);
+  px.forEach((p, i) => { const a = rgbAcc[asg[i]]; a[0] += p[0]; a[1] += p[1]; a[2] += p[2]; a[3]++; });
+  return rgbAcc.filter((a) => a[3]).map((a) => ({ rgb: [a[0] / a[3], a[1] / a[3], a[2] / a[3]], share: a[3] / px.length }));
+}
+
+/* ---------- rendering ---------- */
+function sorted() {
+  const list = colors.slice();
+  if (sortBy === "light") list.sort((a, b) => lum(b.rgb) - lum(a.rgb));
+  else if (sortBy === "hue") list.sort((a, b) => { const A = toHsl(a.rgb), B = toHsl(b.rgb); return (A[1] < 12) - (B[1] < 12) || A[0] - B[0]; });
+  else list.sort((a, b) => (b.share || 0) - (a.share || 0));
+  return list;
+}
+function chips(el, items, cur, key) {
+  el.innerHTML = items.map(([v, l]) => `<button type="button" class="chip" data-${key}="${v}" aria-pressed="${String(v) === String(cur)}">${l}</button>`).join("");
+}
+function render() {
+  chips($("#countChips"), [5, 6, 8, 10].map((v) => [v, v]), count, "count");
+  chips($("#sortChips"), [["share", "По доле"], ["light", "По светлоте"], ["hue", "По тону"]], sortBy, "sort");
+  chips($("#fmtChips"), [["hex", "HEX"], ["rgb", "RGB"], ["hsl", "HSL"]], fmt, "fmt");
+  const list = sorted();
+  $("#strip").innerHTML = list.map((c) => `<button type="button" data-copy="${fmtColor(c.rgb)}" style="background:${hex(c.rgb)};flex-grow:${sortBy === "share" ? Math.max(.35, (c.share || .05) * 10) : 1};color:${textOn(c.rgb)}" aria-label="Скопировать ${hex(c.rgb)}"><span>${hex(c.rgb)}</span></button>`).join("");
+  $("#list").innerHTML = list.map((c) => {
+    const i = colors.indexOf(c), [h, s, l] = toHsl(c.rgb);
+    const alt = fmt === "hex" ? `rgb ${c.rgb.map(Math.round).join(" ")} · hsl ${h} ${s}% ${l}%` : hex(c.rgb);
+    return `<div class="sw"><div class="dot" style="background:${hex(c.rgb)}"></div><div><button class="hex num" type="button" data-copy="${fmtColor(c.rgb)}">${fmtColor(c.rgb)}</button><small class="num">${alt}</small></div><span class="share num">${c.picked ? "пипетка" : Math.round(c.share * 100) + "%"}</span><button class="x" type="button" data-rm="${i}" aria-label="Убрать цвет">×</button></div>`;
+  }).join("");
+  $("#codebox").hidden = true;
+}
+function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 1600); }
+async function copy(text, label) {
+  try { await navigator.clipboard.writeText(text); toast(label || "Скопировано: " + text); }
+  catch { const b = $("#codebox"); b.value = text; b.hidden = false; b.focus(); b.select(); toast("Скопируйте из поля ниже"); }
+}
+
+/* ---------- image loading ---------- */
+function drawImage(img) {
+  const max = 1000, k = Math.min(1, max / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+  cv.width = Math.round((img.naturalWidth || img.width) * k); cv.height = Math.round((img.naturalHeight || img.height) * k);
+  ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  makeThumb();
+  colors = extract(count); render();
+}
+function makeThumb() {
+  const t = document.createElement("canvas"), s = 120, m = Math.min(cv.width, cv.height);
+  t.width = s; t.height = s;
+  t.getContext("2d").drawImage(cv, (cv.width - m) / 2, (cv.height - m) / 2, m, m, 0, 0, s, s);
+  thumbData = t.toDataURL("image/jpeg", .7);
+}
+function loadFile(f) {
+  if (!f || !/^image\//.test(f.type || "image/")) { toast("Это не похоже на картинку"); return; }
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => { drawImage(img); URL.revokeObjectURL(url); $("#badge").hidden = true; sourceName = (f.name || "фото").replace(/\.[^.]+$/, ""); };
+  img.onerror = () => { URL.revokeObjectURL(url); toast("Не получилось открыть это фото"); };
+  img.src = url;
+}
+$("#file").addEventListener("change", (e) => loadFile(e.target.files[0]));
+const photo = $("#photo");
+["dragenter", "dragover"].forEach((ev) => photo.addEventListener(ev, (e) => { e.preventDefault(); $("#dropHint").hidden = false; }));
+["dragleave", "drop"].forEach((ev) => photo.addEventListener(ev, (e) => { e.preventDefault(); $("#dropHint").hidden = true; }));
+photo.addEventListener("drop", (e) => loadFile(e.dataTransfer.files[0]));
+document.addEventListener("paste", (e) => { const f = [...(e.clipboardData?.files || [])][0]; if (f) loadFile(f); });
+
+/* eyedropper */
+function pickAt(e) {
+  const r = cv.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / r.width * cv.width), y = Math.floor((e.clientY - r.top) / r.height * cv.height);
+  if (x < 0 || y < 0 || x >= cv.width || y >= cv.height) return null;
+  const d = ctx.getImageData(Math.max(0, x - 1), Math.max(0, y - 1), 3, 3).data; let R = 0, G = 0, B = 0;
+  for (let i = 0; i < d.length; i += 4) { R += d[i]; G += d[i + 1]; B += d[i + 2]; }
+  return { rgb: [R / 9, G / 9, B / 9], px: e.clientX - r.left, py: e.clientY - r.top };
+}
+cv.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const p = pickAt(e); const l = $("#loupe"); if (!p) { l.hidden = true; return; } l.hidden = false; l.style.left = p.px + "px"; l.style.top = p.py + "px"; l.style.background = hex(p.rgb); });
+cv.addEventListener("pointerleave", () => { $("#loupe").hidden = true; });
+cv.addEventListener("click", (e) => {
+  const p = pickAt(e); if (!p) return;
+  if (colors.some((c) => hex(c.rgb) === hex(p.rgb))) { copy(hex(p.rgb)); return; }
+  colors.push({ rgb: p.rgb, share: 0, picked: true }); render(); toast("Добавлено: " + hex(p.rgb));
+});
+
+/* controls */
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-copy],[data-count],[data-sort],[data-fmt],[data-rm]"); if (!t) return;
+  if (t.dataset.copy) copy(t.dataset.copy);
+  else if (t.dataset.count) { count = Number(t.dataset.count); const picked = colors.filter((c) => c.picked); colors = extract(count).concat(picked); render(); }
+  else if (t.dataset.sort) { sortBy = t.dataset.sort; render(); }
+  else if (t.dataset.fmt) { fmt = t.dataset.fmt; render(); }
+  else if (t.dataset.rm) { colors.splice(Number(t.dataset.rm), 1); render(); }
+});
+$("#copyAll").onclick = () => copy(sorted().map((c) => fmtColor(c.rgb)).join(", "), "Скопированы все цвета");
+$("#copyCss").onclick = () => copy(":root {\n" + sorted().map((c, i) => `  --color-${i + 1}: ${fmtColor(c.rgb)};`).join("\n") + "\n}", "Скопировано как CSS");
+
+/* PNG card */
+function renderCard() {
+  const list = sorted(), W = 1200, pad = 60, imgH = Math.round((W - pad * 2) * Math.min(1, cv.height / cv.width));
+  const rowH = 150, H = pad + imgH + 40 + rowH + 70 + pad;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, W, H);
+  g.save(); roundRect(g, pad, pad, W - pad * 2, imgH, 36); g.clip();
+  const scale = Math.max((W - pad * 2) / cv.width, imgH / cv.height), dw = cv.width * scale, dh = cv.height * scale;
+  g.drawImage(cv, pad + (W - pad * 2 - dw) / 2, pad + (imgH - dh) / 2, dw, dh); g.restore();
+  const y = pad + imgH + 40, sw = (W - pad * 2 - (list.length - 1) * 16) / list.length;
+  list.forEach((col, i) => {
+    const x = pad + i * (sw + 16);
+    g.fillStyle = hex(col.rgb); roundRect(g, x, y, sw, rowH, 24); g.fill();
+    g.fillStyle = "#1E1E1E"; g.font = `500 ${list.length > 8 ? 20 : 24}px Montserrat, sans-serif`;
+    g.fillText(hex(col.rgb), x + 4, y + rowH + 40);
+  });
+  return c;
+}
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+$("#savePng").onclick = async () => {
+  if (!downloads) return;
+  const c = renderCard();
+  c.toBlob(async (blob) => {
+    try { await downloads.save({ filename: "palette-" + (sourceName || "photo").replace(/[^\wа-яё-]+/gi, "-").slice(0, 40) + ".png", data: blob }); }
+    catch (e) { if (e && e.code !== "declined") toast("Не получилось сохранить картинку"); }
+  }, "image/png");
+};
+
+/* saved palettes */
+function renderSaved() {
+  $("#savedSub").textContent = saved.length ? saved.length + " " + (saved.length % 10 === 1 && saved.length % 100 !== 11 ? "палитра" : [2, 3, 4].includes(saved.length % 10) && ![12, 13, 14].includes(saved.length % 100) ? "палитры" : "палитр") : "Сохраняйте удачные палитры, чтобы вернуться к ним";
+  $("#saved").innerHTML = saved.length ? saved.map((p) => `<div class="saved-item">${p.thumb && /^data:image\/jpeg;base64,/.test(p.thumb) ? `<img src="${p.thumb}" alt="">` : `<img alt="">`}<div><button class="open" type="button" data-open="${esc(p.id)}">${esc(p.name || "Без названия")}</button><div class="mini">${(p.colors || []).map((h) => /^#[0-9A-F]{6}$/i.test(h) ? `<i style="background:${h}"></i>` : "").join("")}</div></div><button class="x" type="button" data-del="${esc(p.id)}" aria-label="Удалить палитру">×</button></div>`).join("")
+    : `<p class="empty">${db ? "Пока пусто." : "Локальное хранилище браузера недоступно."}</p>`;
+}
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+$("#savePal").onclick = async () => {
+  if (!db) { toast("Сохранение недоступно здесь"); return; }
+  if (!colors.length) return;
+  const name = $("#pName").value.trim() || sourceName;
+  try {
+    storePalettes([{ id: Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-"), name: name.slice(0, 60), colors: sorted().map((c) => hex(c.rgb)), thumb: thumbData, created: Date.now() }, ...readPalettes()]);
+    $("#pName").value = ""; toast("Палитра сохранена");
+  } catch (e) { toast(e && e.code === "quota_exceeded" ? "Места больше нет — удалите старые палитры" : "Не получилось сохранить"); }
+};
+$("#saved").addEventListener("click", async (e) => {
+  const o = e.target.closest("[data-open]"), d = e.target.closest("[data-del]");
+  if (o) {
+    const p = saved.find((x) => x.id === o.dataset.open); if (!p) return;
+    colors = (p.colors || []).filter((h) => /^#[0-9A-F]{6}$/i.test(h)).map((h) => ({ rgb: [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), share: 1 / p.colors.length }));
+    sourceName = p.name || "палитра";
+    if (p.thumb && /^data:image\/jpeg;base64,/.test(p.thumb)) { const img = new Image(); img.onload = () => { cv.width = img.width; cv.height = img.height; ctx.drawImage(img, 0, 0); thumbData = p.thumb; $("#badge").textContent = "Из сохранённых: " + (p.name || ""); $("#badge").hidden = false; }; img.src = p.thumb; }
+    sortBy = "share"; render(); window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  if (d && db) {
+    if (d.dataset.armed !== "1") { d.dataset.armed = "1"; d.textContent = "?"; setTimeout(() => { d.dataset.armed = ""; d.textContent = "×"; }, 3000); return; }
+    try { storePalettes(readPalettes().filter(x=>x.id!==d.dataset.del)); } catch { toast("Не получилось удалить"); }
+  }
+});
+
+/* demo image so the page opens working */
+function demo() {
+  cv.width = 800; cv.height = 600;
+  let g = ctx.createLinearGradient(0, 0, 0, 600);
+  g.addColorStop(0, "#F6DCCB"); g.addColorStop(.45, "#EDB9AE"); g.addColorStop(1, "#C98479");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 800, 600);
+  const blob = (x, y, r, c) => { const rg = ctx.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, c); rg.addColorStop(1, "rgba(255,255,255,0)"); ctx.fillStyle = rg; ctx.fillRect(0, 0, 800, 600); };
+  blob(640, 80, 260, "rgba(255,240,220,.9)");
+  ctx.fillStyle = "#B4685C"; ctx.beginPath(); ctx.moveTo(520, 600); ctx.bezierCurveTo(560, 330, 680, 250, 800, 230); ctx.lineTo(800, 600); ctx.fill();
+  ctx.fillStyle = "#8E4C45"; ctx.beginPath(); ctx.moveTo(0, 600); ctx.bezierCurveTo(60, 420, 160, 380, 260, 440); ctx.bezierCurveTo(300, 470, 320, 540, 330, 600); ctx.fill();
+  ctx.fillStyle = "#F4B6C3"; ctx.beginPath(); ctx.arc(420, 400, 95, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#6E6A6C"; ctx.fillRect(0, 540, 800, 60);
+  makeThumb(); colors = extract(count); render();
+}
+demo();
+
+const storageKey = 'photo-palettes-v1';
+function readPalettes(){const items=JSON.parse(localStorage.getItem(storageKey)||'[]'); if(!Array.isArray(items))throw Error();return items;}
+function storePalettes(items){localStorage.setItem(storageKey,JSON.stringify(items));saved=items;renderSaved();}
+downloads={save({filename,data}){if(!data)throw Error();const url=URL.createObjectURL(data);const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}};
+$('#savePng').hidden=false;
+try {saved=readPalettes(); db=true;} catch {toast('Браузер заблокировал хранилище');}
+renderSaved();
+window.addEventListener('storage',e=>{if(e.key===storageKey||e.key===null){saved=readPalettes();renderSaved();}});
+</script>
+</body>
+</html>
